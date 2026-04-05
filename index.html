@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>走位紀錄</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/stage.css">
+  <link rel="stylesheet" href="styles/controls.css">
+  <!-- jsPDF CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+<!-- 頂部工具列 -->
+<header id="toolbar">
+  <div class="toolbar-left">
+    <span id="project-title" class="project-title" title="點擊編輯">走位紀錄</span>
+  </div>
+  <div class="toolbar-center">
+    <span id="scene-breadcrumb" class="scene-breadcrumb">未選擇場景</span>
+  </div>
+  <div class="toolbar-right">
+    <div id="active-actor-indicator" class="active-actor-indicator" title="目前放置演員（放置模式下點擊舞台放置此演員）">
+      <span id="active-actor-dot" class="active-actor-dot"></span>
+      <span id="active-actor-name">未選演員</span>
+    </div>
+    <div class="mode-toggle">
+      <button id="btn-mode-place" class="mode-btn active" title="放置模式：點擊舞台放置選中演員">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+        放置
+      </button>
+      <button id="btn-mode-select" class="mode-btn" title="移動模式：拖動演員到新位置">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M13 6.5V3.5L9.5 7l3.5 3.5V7.5c2.76 0 5 2.24 5 5s-2.24 5-5 5-5-2.24-5-5H7c0 3.87 3.13 7 7 7s7-3.13 7-7-3.13-7-7-7z"/></svg>
+        移動
+      </button>
+    </div>
+    <button id="btn-play" class="btn-icon" title="播放走位動畫">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+      播放
+    </button>
+    <div class="export-dropdown">
+      <button id="btn-export" class="btn-icon" title="匯出">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        匯出
+      </button>
+      <div id="export-menu" class="dropdown-menu hidden">
+        <button id="btn-export-png">匯出 PNG 圖片</button>
+        <button id="btn-export-pdf">匯出 PDF（全場景）</button>
+        <button id="btn-export-json">備份 JSON</button>
+        <button id="btn-import-json">載入備份</button>
+        <input type="file" id="import-file-input" accept=".json" class="hidden">
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- 主要內容區 -->
+<main id="main-layout">
+
+  <!-- 左側：場景樹 -->
+  <aside id="sidebar-left">
+    <div class="sidebar-header">
+      <span>場景</span>
+      <button id="btn-add-act" class="btn-small" title="新增幕">+ 幕</button>
+    </div>
+    <div id="scene-tree"></div>
+  </aside>
+
+  <!-- 中間：舞台 -->
+  <section id="stage-container">
+    <div id="stage-wrapper">
+      <svg id="stage-svg" viewBox="0 0 800 750" preserveAspectRatio="xMidYMid meet"
+           xmlns="http://www.w3.org/2000/svg">
+
+        <!-- ═══ 側台區域（非演出區）═══ -->
+        <!-- 左側台 -->
+        <rect x="0" y="0" width="60" height="580" fill="#1a1510" opacity="0.9"/>
+        <text x="30" y="200" text-anchor="middle" fill="#c8a060" opacity="0.5" font-size="11"
+              font-family="sans-serif" writing-mode="tb">側台（左）</text>
+        <!-- 右側台 -->
+        <rect x="740" y="0" width="60" height="580" fill="#1a1510" opacity="0.9"/>
+        <text x="770" y="200" text-anchor="middle" fill="#c8a060" opacity="0.5" font-size="11"
+              font-family="sans-serif" writing-mode="tb">側台（右）</text>
+
+        <!-- ═══ 主舞台地板（演出區 13m）═══ -->
+        <!-- 舞台地板 x:60~740 = 680px = 13m → 1m ≈ 52px -->
+        <rect id="stage-bg" x="60" y="0" width="680" height="580" fill="#2a1f0e"/>
+
+        <!-- 木紋線條 -->
+        <g id="wood-grain" opacity="0.12">
+          <line x1="60" y1="58" x2="740" y2="58" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="116" x2="740" y2="116" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="174" x2="740" y2="174" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="232" x2="740" y2="232" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="290" x2="740" y2="290" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="348" x2="740" y2="348" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="406" x2="740" y2="406" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="464" x2="740" y2="464" stroke="#c8a060" stroke-width="1"/>
+          <line x1="60" y1="522" x2="740" y2="522" stroke="#c8a060" stroke-width="1"/>
+        </g>
+
+        <!-- ═══ 第二場平台（升高 +120cm）═══ -->
+        <!-- 平台範圍：x=60~740（全舞台寬），y=184~291（depth 8.88m~6.46m，深 2.44m）-->
+        <g id="platform-layer">
+          <rect x="60" y="184" width="680" height="107" fill="#3d2b10" rx="2"/>
+          <!-- 平台前緣高差陰影線 -->
+          <rect x="60" y="286" width="680" height="8" fill="#1a0f00" opacity="0.6"/>
+          <!-- 平台網格紋理（三等分） -->
+          <line x1="60" y1="220" x2="740" y2="220" stroke="#c8a060" stroke-width="0.5" opacity="0.15"/>
+          <line x1="60" y1="256" x2="740" y2="256" stroke="#c8a060" stroke-width="0.5" opacity="0.15"/>
+          <!-- 平台標示 -->
+          <text x="400" y="232" text-anchor="middle" fill="#c8a060" opacity="0.55" font-size="13"
+                font-family="sans-serif" font-weight="600">第二場平台</text>
+          <text x="400" y="248" text-anchor="middle" fill="#c8a060" opacity="0.4" font-size="10"
+                font-family="sans-serif">（深 2.44m，升高 +120cm）</text>
+          <!-- 平台左右側邊線 -->
+          <line x1="60" y1="184" x2="60" y2="291" stroke="#c8a060" stroke-width="1.5" opacity="0.3"/>
+          <line x1="740" y1="184" x2="740" y2="291" stroke="#c8a060" stroke-width="1.5" opacity="0.3"/>
+        </g>
+
+        <!-- ═══ 第一場中心圓（R90cm）═══ -->
+        <!-- 圓心來自平面圖：x_offset=+0.05m，depth=4.20m → SVG cx=403, cy=393 -->
+        <!-- r=90cm × 52.3px/m = 47px -->
+        <g id="center-circle-layer">
+          <circle cx="403" cy="380" r="47" fill="none" stroke="#e9c46a" stroke-width="1.5"
+                  stroke-dasharray="8 5" opacity="0.5"/>
+          <circle cx="403" cy="380" r="3" fill="#e9c46a" opacity="0.6"/>
+          <text x="403" y="436" text-anchor="middle" fill="#e9c46a" opacity="0.45" font-size="10"
+                font-family="sans-serif">第一場演出區 R90</text>
+        </g>
+
+        <!-- ═══ 中心線（十字基準）═══ -->
+        <line x1="400" y1="213" x2="400" y2="578" stroke="white" stroke-width="0.5"
+              stroke-dasharray="4 8" opacity="0.15"/>
+        <line x1="60" y1="395" x2="740" y2="395" stroke="white" stroke-width="0.5"
+              stroke-dasharray="4 8" opacity="0.12"/>
+
+        <!-- ═══ 9 格區域標示 ═══ -->
+        <!-- 舞台演出區：x=60~740（680px），y=213~578（365px）分三欄三列 -->
+        <g id="zone-overlay">
+          <!-- 後排（y: 213~320, 平台下方區域） -->
+          <rect x="62" y="213" width="224" height="107" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <rect x="288" y="213" width="224" height="107" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <rect x="514" y="213" width="224" height="107" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <!-- 中排（y: 320~450） -->
+          <rect x="62" y="320" width="224" height="130" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <rect x="288" y="320" width="224" height="130" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <rect x="514" y="320" width="224" height="130" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <!-- 前排（y: 450~578） -->
+          <rect x="62" y="450" width="224" height="128" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <rect x="288" y="450" width="224" height="128" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+          <rect x="514" y="450" width="224" height="128" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+
+          <!-- 區域標籤（移到各區格左上角，避免遮擋演員標記）-->
+          <text x="68"  y="227" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">後左 SL</text>
+          <text x="294" y="227" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">後中</text>
+          <text x="520" y="227" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">後右 SR</text>
+          <text x="68"  y="334" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">中左</text>
+          <text x="294" y="334" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">中央</text>
+          <text x="520" y="334" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">中右</text>
+          <text x="68"  y="464" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">前左</text>
+          <text x="294" y="464" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">前中</text>
+          <text x="520" y="464" text-anchor="start" fill="white" opacity="0.3" font-size="10" font-family="sans-serif">前右</text>
+        </g>
+
+        <!-- ═══ 入口標示（純說明，無互動）═══ -->
+        <!-- 左側台入口 -->
+        <g opacity="0.55" pointer-events="none">
+          <line x1="62" y1="516" x2="62" y2="530" stroke="#c8a060" stroke-width="1.5"/>
+          <line x1="62" y1="516" x2="76" y2="516" stroke="#c8a060" stroke-width="1.5"/>
+          <text x="65" y="510" fill="#c8a060" font-size="9" font-family="sans-serif">← 側台入口</text>
+        </g>
+        <!-- 右側台入口 -->
+        <g opacity="0.55" pointer-events="none">
+          <line x1="738" y1="516" x2="738" y2="530" stroke="#c8a060" stroke-width="1.5"/>
+          <line x1="724" y1="516" x2="738" y2="516" stroke="#c8a060" stroke-width="1.5"/>
+          <text x="700" y="510" fill="#c8a060" font-size="9" font-family="sans-serif">側台入口 →</text>
+        </g>
+
+        <!-- ═══ 舞台前緣（鏡框線）═══ -->
+        <line x1="0" y1="580" x2="800" y2="580" stroke="#c8a060" stroke-width="4"/>
+        <!-- 鏡框三角形裝飾 -->
+        <polygon points="0,580 20,560 0,560" fill="#c8a060" opacity="0.4"/>
+        <polygon points="800,580 780,560 800,560" fill="#c8a060" opacity="0.4"/>
+
+        <!-- ═══ 比例尺（1m = 52px）移至舞台內部 ═══ -->
+        <g id="scale-bar" opacity="0.5">
+          <line x1="80" y1="562" x2="132" y2="562" stroke="#c8a060" stroke-width="1.5"/>
+          <line x1="80" y1="558" x2="80" y2="566" stroke="#c8a060" stroke-width="1.5"/>
+          <line x1="132" y1="558" x2="132" y2="566" stroke="#c8a060" stroke-width="1.5"/>
+          <text x="106" y="557" text-anchor="middle" fill="#c8a060" font-size="9" font-family="sans-serif">1m</text>
+        </g>
+
+        <!-- ═══ 舞台寬標示 ═══ -->
+        <text x="400" y="570" text-anchor="middle" fill="#c8a060" font-size="9"
+              font-family="sans-serif" opacity="0.45">演出區 13m</text>
+
+        <!-- ═══ 樂池區（Orchestra Pit）y=584~672 ≈ 1.7m 深 ═══ -->
+        <g id="pit-layer">
+          <!-- 樂池底色 -->
+          <rect x="60" y="584" width="680" height="88" fill="#0d1a2b"/>
+          <!-- 樂池邊界（上緣：緊接鏡框線下方）-->
+          <line x1="60" y1="584" x2="740" y2="584" stroke="#8899aa" stroke-width="1" opacity="0.4" stroke-dasharray="6 4"/>
+          <!-- 樂池欄杆示意（底緣）-->
+          <line x1="60" y1="672" x2="740" y2="672" stroke="#8899aa" stroke-width="1.5" opacity="0.5"/>
+          <!-- 樂池標示 -->
+          <text x="400" y="626" text-anchor="middle" fill="#9ab" opacity="0.6" font-size="13"
+                font-family="sans-serif" font-weight="600">樂 池 區</text>
+          <text x="400" y="643" text-anchor="middle" fill="#9ab" opacity="0.4" font-size="10"
+                font-family="sans-serif">Orchestra Pit</text>
+          <!-- 樂池左右側線 -->
+          <line x1="60"  y1="584" x2="60"  y2="672" stroke="#8899aa" stroke-width="1" opacity="0.3"/>
+          <line x1="740" y1="584" x2="740" y2="672" stroke="#8899aa" stroke-width="1" opacity="0.3"/>
+          <!-- 樂池三欄分線 -->
+          <line x1="287" y1="590" x2="287" y2="666" stroke="#8899aa" stroke-width="0.5" opacity="0.2" stroke-dasharray="3 4"/>
+          <line x1="513" y1="590" x2="513" y2="666" stroke="#8899aa" stroke-width="0.5" opacity="0.2" stroke-dasharray="3 4"/>
+          <!-- 樂池區域標籤 -->
+          <text x="68"  y="598" text-anchor="start" fill="#9ab" opacity="0.3" font-size="9" font-family="sans-serif">樂池左</text>
+          <text x="294" y="598" text-anchor="start" fill="#9ab" opacity="0.3" font-size="9" font-family="sans-serif">樂池中</text>
+          <text x="520" y="598" text-anchor="start" fill="#9ab" opacity="0.3" font-size="9" font-family="sans-serif">樂池右</text>
+        </g>
+
+        <!-- ═══ 第一排觀眾席 y=674~750 ═══ -->
+        <g id="audience-row-layer">
+          <rect x="60" y="674" width="680" height="76" fill="#091420"/>
+          <!-- 座椅示意（每排 17 個座位，共 2 排）-->
+          <!-- 第一排 y≈697 -->
+          <g opacity="0.35" fill="#4a6080" stroke="#6a80a0" stroke-width="0.5">
+            <!-- 17 seats across 680px = 40px each -->
+            <rect x="68"  y="676" width="26" height="18" rx="3"/>
+            <rect x="108" y="676" width="26" height="18" rx="3"/>
+            <rect x="148" y="676" width="26" height="18" rx="3"/>
+            <rect x="188" y="676" width="26" height="18" rx="3"/>
+            <rect x="228" y="676" width="26" height="18" rx="3"/>
+            <rect x="268" y="676" width="26" height="18" rx="3"/>
+            <rect x="308" y="676" width="26" height="18" rx="3"/>
+            <rect x="348" y="676" width="26" height="18" rx="3"/>
+            <rect x="388" y="676" width="26" height="18" rx="3"/>
+            <rect x="428" y="676" width="26" height="18" rx="3"/>
+            <rect x="468" y="676" width="26" height="18" rx="3"/>
+            <rect x="508" y="676" width="26" height="18" rx="3"/>
+            <rect x="548" y="676" width="26" height="18" rx="3"/>
+            <rect x="588" y="676" width="26" height="18" rx="3"/>
+            <rect x="628" y="676" width="26" height="18" rx="3"/>
+            <rect x="668" y="676" width="26" height="18" rx="3"/>
+            <rect x="708" y="676" width="26" height="18" rx="3"/>
+          </g>
+          <!-- 第二排 y≈722 -->
+          <g opacity="0.22" fill="#4a6080" stroke="#6a80a0" stroke-width="0.5">
+            <rect x="68"  y="706" width="26" height="18" rx="3"/>
+            <rect x="108" y="706" width="26" height="18" rx="3"/>
+            <rect x="148" y="706" width="26" height="18" rx="3"/>
+            <rect x="188" y="706" width="26" height="18" rx="3"/>
+            <rect x="228" y="706" width="26" height="18" rx="3"/>
+            <rect x="268" y="706" width="26" height="18" rx="3"/>
+            <rect x="308" y="706" width="26" height="18" rx="3"/>
+            <rect x="348" y="706" width="26" height="18" rx="3"/>
+            <rect x="388" y="706" width="26" height="18" rx="3"/>
+            <rect x="428" y="706" width="26" height="18" rx="3"/>
+            <rect x="468" y="706" width="26" height="18" rx="3"/>
+            <rect x="508" y="706" width="26" height="18" rx="3"/>
+            <rect x="548" y="706" width="26" height="18" rx="3"/>
+            <rect x="588" y="706" width="26" height="18" rx="3"/>
+            <rect x="628" y="706" width="26" height="18" rx="3"/>
+            <rect x="668" y="706" width="26" height="18" rx="3"/>
+            <rect x="708" y="706" width="26" height="18" rx="3"/>
+          </g>
+          <!-- 第一排標示 -->
+          <text x="400" y="748" text-anchor="middle" fill="#6a80a0" opacity="0.5" font-size="10"
+                font-family="sans-serif">第一排觀眾席</text>
+        </g>
+
+        <!-- ═══ 綠色道具線（從舞台平面圖計算）═══ -->
+        <!-- 位置由 PDF 舞台圖量算，共 13m 舞台深度，比例換算至 SVG y=0~580 -->
+        <g id="green-lines-layer" pointer-events="none">
+          <!-- 黑RP #48 + 白RP（緊靠後牆，upstage）-->
+          <g id="line-rp">
+            <line x1="60" y1="26" x2="740" y2="26" stroke="#00ff00" stroke-width="1.5" opacity="0.75"/>
+            <text x="743" y="30" fill="#00ff00" opacity="0.75" font-size="9" font-family="sans-serif">黑RP</text>
+            <line x1="60" y1="44" x2="740" y2="44" stroke="#00ff00" stroke-width="1.5" opacity="0.75"/>
+            <text x="743" y="48" fill="#00ff00" opacity="0.75" font-size="9" font-family="sans-serif">白RP</text>
+          </g>
+
+          <!-- 黑RP #21 — 距前緣 6.03m → y=311 -->
+          <g id="line-rp21">
+            <line x1="60" y1="311" x2="740" y2="311" stroke="#00ff00" stroke-width="1.5" opacity="0.75"/>
+            <text x="743" y="315" fill="#00ff00" opacity="0.75" font-size="9" font-family="sans-serif">黑RP #21</text>
+          </g>
+
+          <!-- 黑紗 #11 — 距前緣 3.26m → y=434 -->
+          <g id="line-heisha">
+            <line x1="60" y1="434" x2="740" y2="434" stroke="#00ff00" stroke-width="1.5" opacity="0.75"/>
+            <text x="743" y="438" fill="#00ff00" opacity="0.75" font-size="9" font-family="sans-serif">黑紗</text>
+          </g>
+        </g>
+
+        <!-- 演員重疊警示層（自動偵測，pointer-events:none）-->
+        <g id="overlap-warning-layer"></g>
+
+        <!-- 演員標記容器 -->
+        <g id="actor-tokens-layer"></g>
+
+      </svg>
+      <div id="proscenium-label">▲ 舞台前緣</div>
+      <div id="audience-label">▼ 觀眾席</div>
+
+      <!-- ═══ 正視圖（觀眾視角，預設隱藏）═══ -->
+      <svg id="front-svg" class="hidden-view" viewBox="0 0 800 380" preserveAspectRatio="xMidYMid meet"
+           xmlns="http://www.w3.org/2000/svg">
+
+        <!-- 背景 -->
+        <rect x="0" y="0" width="800" height="380" fill="#0a0f18"/>
+
+        <!-- 上空（飛桿區）y=0~60 -->
+        <rect x="60" y="0" width="680" height="60" fill="#0d1520"/>
+        <text x="68" y="18" fill="rgba(255,255,255,0.2)" font-size="10" font-family="sans-serif">上空 / 飛桿系統</text>
+
+        <!-- 側台（左右翼幕）-->
+        <rect x="0"   y="0" width="60"  height="340" fill="#080d14"/>
+        <rect x="740" y="0" width="60"  height="340" fill="#080d14"/>
+        <text x="30"  y="180" fill="rgba(255,255,255,0.2)" font-size="10" font-family="sans-serif"
+              text-anchor="middle" writing-mode="tb">左翼</text>
+        <text x="770" y="180" fill="rgba(255,255,255,0.2)" font-size="10" font-family="sans-serif"
+              text-anchor="middle" writing-mode="tb">右翼</text>
+
+        <!-- 鏡框門柱（左右）-->
+        <rect x="55"  y="0" width="8" height="340" fill="#3a2a10" opacity="0.8"/>
+        <rect x="737" y="0" width="8" height="340" fill="#3a2a10" opacity="0.8"/>
+        <!-- 鏡框橫樑 -->
+        <rect x="55" y="55" width="690" height="8" fill="#3a2a10" opacity="0.8"/>
+
+        <!-- 舞台地板區（背景，先畫）-->
+        <rect x="60" y="63" width="680" height="267" fill="#161e2a"/>
+
+        <!-- 舞台地板 y=330 -->
+        <rect x="60" y="330" width="680" height="10" fill="#2a1f0e"/>
+        <line x1="60" y1="330" x2="740" y2="330" stroke="#c8a060" stroke-width="1.5" opacity="0.5"/>
+
+        <!-- 第二場平台（+120cm = 90px at 75px/m）：y=240~330 -->
+        <!-- 平台正面（觀眾看到的前緣）-->
+        <rect x="60" y="240" width="680" height="90" fill="#3d2b10" rx="2"/>
+        <rect x="60" y="240" width="680" height="6"  fill="#c8a060" opacity="0.25"/>
+        <!-- 平台前緣步階暗影 -->
+        <rect x="60" y="325" width="680" height="5"  fill="#1a0f00" opacity="0.7"/>
+        <!-- 平台標示 -->
+        <text x="400" y="292" text-anchor="middle" fill="#c8a060" opacity="0.45" font-size="11"
+              font-family="sans-serif" font-weight="600">第二場平台 +120cm</text>
+
+        <!-- 中心線（垂直）-->
+        <line x1="400" y1="63" x2="400" y2="330" stroke="white" stroke-width="0.5"
+              stroke-dasharray="4 8" opacity="0.12"/>
+
+        <!-- 左右舞台牆線 -->
+        <line x1="60"  y1="63" x2="60"  y2="330" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+        <line x1="740" y1="63" x2="740" y2="330" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+
+        <!-- 黑紗（depth 3.26m, 低桿 trim，顯示為上空標示）-->
+        <line x1="60" y1="42" x2="740" y2="42" stroke="#00ff00" stroke-width="1.2" opacity="0.6" stroke-dasharray="6 3"/>
+        <text x="743" y="46" fill="#00ff00" opacity="0.6" font-size="9" font-family="sans-serif">黑紗</text>
+
+        <!-- 黑RP #21 / 白RP / 黑RP #48（高桿，收起時在上空）-->
+        <line x1="60" y1="22" x2="740" y2="22" stroke="#00ff00" stroke-width="1.2" opacity="0.5" stroke-dasharray="6 3"/>
+        <text x="743" y="26" fill="#00ff00" opacity="0.5" font-size="9" font-family="sans-serif">RP</text>
+
+        <!-- 高度尺標（右側）-->
+        <line x1="748" y1="330" x2="748" y2="240" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+        <line x1="745" y1="330" x2="751" y2="330" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+        <line x1="745" y1="240" x2="751" y2="240" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+        <text x="760" y="290" fill="rgba(255,255,255,0.3)" font-size="9" font-family="sans-serif"
+              text-anchor="middle" writing-mode="tb">+120cm</text>
+
+        <!-- 地板深度提示 -->
+        <text x="400" y="350" text-anchor="middle" fill="rgba(200,160,96,0.4)" font-size="10"
+              font-family="sans-serif">▲ 舞台前緣（觀眾視角）</text>
+
+        <!-- 演員正視圖 tokens（動態填入）-->
+        <g id="front-actor-layer"></g>
+
+      </svg>
+    </div>
+
+    <!-- 舞台圖層切換 -->
+    <div id="stage-controls">
+      <div id="view-toggle">
+        <button id="btn-view-top" class="view-btn active" title="俯視圖（鳥瞰）">🔝 俯視</button>
+        <button id="btn-view-front" class="view-btn" title="正視圖（觀眾視角）">👁 正視</button>
+      </div>
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-zones" checked>
+        <span>區域標示</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-platform" checked>
+        <span>第二場平台</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-circle" checked>
+        <span>第一場圓圈</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-rp" checked>
+        <span>白RP／黑RP</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-rp21" checked>
+        <span>黑RP #21</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-heisha" checked>
+        <span>黑紗</span>
+      </label>
+    </div>
+  </section>
+
+  <!-- 右側：演員名單 + 備註 -->
+  <aside id="sidebar-right">
+    <div class="sidebar-header">
+      <span>演員</span>
+      <button id="btn-add-actor" class="btn-small" title="新增演員">+ 演員</button>
+    </div>
+    <div id="actor-list"></div>
+
+    <div class="sidebar-divider-strong"></div>
+
+    <div class="sidebar-header sidebar-header-notes">
+      <span>📝 備註</span>
+    </div>
+    <div id="annotation-panel">
+      <input type="text" id="beat-label-input" placeholder="節拍標籤（如：開場、第三節拍）" class="beat-input">
+      <textarea id="annotation-textarea" placeholder="輸入走位說明、台詞提示、燈光/音效提示..."></textarea>
+    </div>
+  </aside>
+
+</main>
+
+<!-- 底部：時間軸 -->
+<footer id="timeline-bar">
+  <div id="timeline-strip"></div>
+  <button id="btn-add-keyframe" class="btn-small" title="新增關鍵幀">+ 幀</button>
+</footer>
+
+<!-- 播放覆蓋層 -->
+<div id="playback-overlay" class="hidden">
+  <div id="playback-controls">
+    <button id="btn-stop" class="btn-icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16"/></svg>
+      停止
+    </button>
+    <div class="speed-controls">
+      <button class="speed-btn" data-speed="0.5">0.5x</button>
+      <button class="speed-btn active" data-speed="1">1x</button>
+      <button class="speed-btn" data-speed="2">2x</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新增演員對話框 -->
+<div id="actor-modal" class="modal hidden">
+  <div class="modal-content">
+    <h3 id="actor-modal-title">新增演員</h3>
+    <label>角色名稱
+      <input type="text" id="actor-name-input" placeholder="如：哈姆雷特">
+    </label>
+    <label>顏色
+      <div id="color-picker" class="color-picker"></div>
+    </label>
+    <label>形狀
+      <div id="shape-picker" class="shape-picker">
+        <button class="shape-btn active" data-shape="circle" title="圓形">●</button>
+        <button class="shape-btn" data-shape="square" title="方形">■</button>
+        <button class="shape-btn" data-shape="triangle" title="三角">▲</button>
+        <button class="shape-btn" data-shape="diamond" title="菱形">◆</button>
+      </div>
+    </label>
+    <div class="modal-actions">
+      <button id="actor-modal-cancel" class="btn-secondary">取消</button>
+      <button id="actor-modal-save" class="btn-primary">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 對話框遮罩 -->
+<div id="modal-overlay" class="hidden"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

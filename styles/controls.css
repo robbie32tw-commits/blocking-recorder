@@ -1,0 +1,87 @@
+/* ===================== Playback Progress ===================== */
+#playback-progress {
+  position: absolute;
+  bottom: var(--timeline-h);
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--border);
+  z-index: 50;
+}
+
+#playback-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  width: 0%;
+  transition: none;
+}
+
+/* ===================== Keyframe Card Drag ===================== */
+.keyframe-card.dragging {
+  opacity: 0.5;
+  border-color: var(--accent2);
+}
+
+.keyframe-card.drag-over {
+  border-color: var(--accent2);
+  border-style: dashed;
+}
+
+/* ===================== Timing Input ===================== */
+.kf-timing {
+  position: absolute;
+  bottom: 18px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 9px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* ===================== Actor Visibility Toggle ===================== */
+.actor-visibility-btn {
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  opacity: 0;
+  background: var(--surface2);
+}
+.actor-item:hover .actor-visibility-btn { opacity: 1; }
+.actor-visibility-btn.offstage { color: var(--accent); opacity: 1; }
+
+/* ===================== Scene Tree Add Buttons ===================== */
+.tree-add-scene {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 4px 12px 4px 28px;
+  font-size: 11px;
+  color: var(--text-muted);
+  border-bottom: none;
+}
+.tree-add-scene:hover { color: var(--accent); background: var(--surface2); }
+
+/* ===================== Tooltip ===================== */
+[title] { position: relative; }
+
+/* ===================== Loading / Toast ===================== */
+#toast {
+  position: fixed;
+  bottom: calc(var(--timeline-h) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e1c18;
+  border: 1px solid rgba(176, 144, 96, 0.2);
+  color: var(--text-muted);
+  padding: 7px 20px;
+  border-radius: 3px;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  z-index: 600;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#toast.show { opacity: 1; }
